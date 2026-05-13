@@ -1,0 +1,13 @@
+{
+  "name": "polymarket-football",
+  "version": "2.0.0",
+  "description": "Real-time football prediction market — Barcelona vs Real Madrid",
+  "scripts": {
+    "start":   "cd backend && npm start",
+    "dev":     "cd backend && npm run dev",
+    "install": "cd backend && npm install"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

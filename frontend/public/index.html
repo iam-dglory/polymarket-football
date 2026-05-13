@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Football Polymarket — Barcelona vs Real Madrid</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:        #050805;
+  --bg2:       #080c08;
+  --bg3:       #0b100b;
+  --border:    #162016;
+  --border2:   #1e2e1e;
+  --green:     #00ff88;
+  --green2:    #00cc66;
+  --green3:    #008844;
+  --green-dim: #003322;
+  --red:       #ff3344;
+  --red-dim:   #330d11;
+  --amber:     #ffaa00;
+  --blue:      #4488ff;
+  --blue-dim:  #0d1a33;
+  --text:      #a8c8a8;
+  --text2:     #5a8a5a;
+  --text3:     #2a4a2a;
+  --white:     #e8f8e8;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-hud:  'Orbitron', monospace;
+  --font-ui:   'Rajdhani', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:11px;height:100%;overflow:hidden}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999}
+
+/* ── LAYOUT ── */
+.app{display:grid;grid-template-rows:44px 1fr 30px;height:100vh}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border2);display:flex;align-items:center;padding:0 14px;gap:10px}
+.main{display:grid;grid-template-columns:1fr 265px;min-height:0;overflow:hidden}
+.bottombar{background:var(--bg2);border-top:1px solid var(--border2);display:flex;align-items:center;padding:0 14px;gap:16px}
+
+/* ── TOP BAR ── */
+.brand{font-family:var(--font-hud);font-size:10px;font-weight:700;color:var(--green3);border:1px solid var(--green-dim);padding:2px 7px;border-radius:2px;letter-spacing:2px}
+.ws-dot{width:6px;height:6px;border-radius:50%;background:#333;flex-shrink:0;transition:background 0.3s}
+.ws-dot.connected{background:var(--green);box-shadow:0 0 6px var(--green)}
+.ws-dot.error{background:var(--red)}
+.match-centre{flex:1;display:flex;align-items:center;justify-content:center;gap:12px}
+.team-name{font-family:var(--font-ui);font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.team-name.home{color:#44aaff}.team-name.away{color:#ffccaa}
+.score{font-family:var(--font-hud);font-size:20px;font-weight:900;color:var(--white);letter-spacing:4px;padding:0 14px;border-left:2px solid var(--border2);border-right:2px solid var(--border2)}
+.live-pill{display:flex;align-items:center;gap:4px;background:var(--red-dim);border:1px solid var(--red);border-radius:2px;padding:2px 6px;font-family:var(--font-hud);font-size:8px;color:var(--red);letter-spacing:1px}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--red);box-shadow:0 0 5px var(--red);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.clock{font-family:var(--font-hud);font-size:13px;color:var(--amber)}
+.vol-pill{font-family:var(--font-hud);font-size:8px;color:var(--green2);border:1px solid var(--green-dim);padding:2px 6px;border-radius:2px}
+
+/* ── PITCH ── */
+.pitch-zone{display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--border2);position:relative;overflow:hidden}
+#pitch{display:block;flex:1;width:100%;height:100%}
+.goal-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,255,136,0.04);border:2px solid var(--green);opacity:0;pointer-events:none;transition:opacity 0.3s;z-index:20}
+.goal-overlay.show{opacity:1}
+.goal-text{font-family:var(--font-hud);font-size:28px;font-weight:900;color:var(--green);letter-spacing:6px;text-shadow:0 0 30px var(--green);animation:goalPop 0.4s ease}
+@keyframes goalPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.exec-flash{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-family:var(--font-hud);font-size:10px;font-weight:700;padding:4px 14px;border-radius:2px;display:none;z-index:30;letter-spacing:2px;box-shadow:0 0 20px var(--green)}
+.suspended-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:25;display:none}
+.suspended-overlay.show{display:flex}
+.suspended-text{font-family:var(--font-hud);font-size:16px;color:var(--amber);letter-spacing:4px;animation:blink 0.5s infinite}
+
+/* Stat bars under pitch */
+.stat-bars{flex-shrink:0;background:var(--bg2);border-top:1px solid var(--border)}
+.stat-bar-row{display:flex;align-items:center;gap:8px;padding:3px 10px;border-bottom:1px solid var(--border)}
+.sbl{font-family:var(--font-hud);font-size:7px;color:var(--text3);letter-spacing:1px;width:65px;flex-shrink:0}
+.sbv{font-family:var(--font-hud);font-size:8px;font-weight:700;width:28px;flex-shrink:0}
+.sbv.home{color:#44aaff}.sbv.away{color:#ffccaa;text-align:right}
+.sb-track{flex:1;height:4px;background:var(--border2);border-radius:2px;overflow:hidden;display:flex}
+.sb-home{height:100%;background:#44aaff;transition:width 1.5s}
+.sb-away{height:100%;background:#ffccaa;transition:width 1.5s}
+
+/* Events ticker */
+.ticker{flex-shrink:0;background:var(--bg3);border-top:1px solid var(--border);height:20px;overflow:hidden;display:flex;align-items:center}
+.ticker-lbl{font-family:var(--font-hud);font-size:7px;color:var(--green3);background:var(--green-dim);border-right:1px solid var(--border2);padding:0 7px;height:100%;display:flex;align-items:center;letter-spacing:1px;flex-shrink:0}
+.ticker-scroll{flex:1;overflow:hidden;position:relative;height:100%}
+.ticker-inner{display:flex;white-space:nowrap;animation:scroll 25s linear infinite}
+@keyframes scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.ticker-item{font-size:9px;color:var(--text2);padding:0 18px;height:20px;display:inline-flex;align-items:center;gap:5px;border-right:1px solid var(--border)}
+.ticker-item.ev{color:var(--amber)}.ticker-item.ex{color:var(--green2)}
+
+/* ── RIGHT PANEL ── */
+.right-panel{background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
+.phdr{font-family:var(--font-hud);font-size:7px;font-weight:700;letter-spacing:2px;color:var(--text3);padding:4px 8px 3px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.phdr span{color:var(--green3)}
+
+/* Log feed */
+.log-feed{height:140px;overflow-y:auto;flex-shrink:0;border-bottom:1px solid var(--border2)}
+.log-feed::-webkit-scrollbar{width:2px}
+.log-feed::-webkit-scrollbar-thumb{background:var(--green-dim)}
+.log-line{padding:1px 8px;font-size:8px;line-height:1.6;color:var(--text2);border-bottom:1px solid var(--border);animation:logIn 0.2s ease}
+@keyframes logIn{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:translateX(0)}}
+.log-line.ev{color:var(--amber)}.log-line.ex{color:var(--green)}.log-line.wn{color:var(--red)}.log-line.goal{color:var(--green);font-weight:bold;background:rgba(0,255,136,0.04)}
+.ltag{color:var(--green3)}
+
+/* Odds */
+.odds-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px 6px;border-bottom:1px solid var(--border2);flex-shrink:0}
+.odd-card{background:var(--bg3);border:1px solid var(--border);border-radius:2px;padding:3px 6px}
+.odd-lbl{font-size:7px;color:var(--text3);font-family:var(--font-hud);letter-spacing:0.5px}
+.odd-val{font-family:var(--font-hud);font-size:14px;font-weight:700;color:var(--green);transition:color 0.3s}
+.odd-val.red{color:var(--red)}.odd-val.amber{color:var(--amber)}.odd-val.blue{color:var(--blue)}
+
+/* Chart */
+.chart-box{flex-shrink:0;padding:4px 6px;border-bottom:1px solid var(--border2);background:var(--bg3)}
+.chart-lbl{font-family:var(--font-hud);font-size:7px;color:var(--text3);margin-bottom:2px;display:flex;justify-content:space-between}
+.chart-lbl span{color:var(--green3)}
+
+/* Markets */
+.mkts{flex:1;overflow-y:auto}
+.mkts::-webkit-scrollbar{width:2px}
+.mkts::-webkit-scrollbar-thumb{background:var(--green-dim)}
+.mkt-grp{font-family:var(--font-hud);font-size:7px;color:var(--text3);letter-spacing:1.5px;padding:5px 8px 2px}
+.mkt-row{padding:5px 8px;border-bottom:1px solid var(--border);transition:background 0.1s}
+.mkt-row:hover{background:rgba(0,255,136,0.03)}
+.mkt-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.mkt-name{font-family:var(--font-ui);font-size:11px;font-weight:600;color:var(--text)}
+.mkt-vol{font-size:8px;color:var(--text3);font-family:var(--font-hud)}
+.outcome-btns{display:flex;gap:3px}
+.out-btn{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:2px;padding:4px 3px;cursor:pointer;text-align:center;transition:all 0.12s;position:relative}
+.out-btn:hover{border-color:var(--green3);background:rgba(0,255,136,0.05)}
+.out-btn.suspended{opacity:0.4;pointer-events:none}
+.out-name{font-size:8px;color:var(--text2);display:block;margin-bottom:1px}
+.out-price{font-family:var(--font-hud);font-size:12px;font-weight:700;color:var(--green);display:block;transition:color 0.3s}
+.out-price.moved-up{color:var(--green)!important;animation:flash-green 0.4s}
+.out-price.moved-down{color:var(--red)!important;animation:flash-red 0.4s}
+@keyframes flash-green{0%,100%{color:var(--green)}50%{color:#fff}}
+@keyframes flash-red{0%,100%{color:var(--red)}50%{color:#fff}}
+
+/* Positions panel */
+.pos-panel{flex-shrink:0;border-top:1px solid var(--border2);max-height:90px;overflow-y:auto}
+.pos-row{display:flex;justify-content:space-between;padding:3px 8px;border-bottom:1px solid var(--border);font-size:9px}
+.pos-name{color:var(--text2)}.pos-val{font-family:var(--font-hud);color:var(--green);font-size:9px}
+
+/* Trade modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1000;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--green3);border-radius:4px;width:310px;box-shadow:0 0 50px rgba(0,255,136,0.12);animation:modalIn 0.2s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(0.9) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-hdr{background:var(--bg3);padding:9px 12px;border-bottom:1px solid var(--border2);display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-family:var(--font-hud);font-size:9px;font-weight:700;color:var(--green);letter-spacing:2px}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:14px}
+.modal-body{padding:12px}
+.modal-mkt{font-family:var(--font-ui);font-size:14px;font-weight:700;color:var(--white);margin-bottom:4px}
+.modal-outcome{font-size:10px;color:var(--green2);margin-bottom:10px;font-family:var(--font-hud)}
+.m-label{font-size:8px;color:var(--text2);font-family:var(--font-hud);letter-spacing:1px;margin-bottom:3px}
+.m-input{width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--green);font-family:var(--font-hud);font-size:16px;padding:7px 9px;border-radius:3px;outline:none;margin-bottom:8px}
+.m-input:focus{border-color:var(--green3)}
+.quick-row{display:flex;gap:4px;margin-bottom:10px}
+.q-btn{flex:1;background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-family:var(--font-hud);font-size:8px;padding:4px;border-radius:2px;cursor:pointer;transition:all 0.1s}
+.q-btn:hover{border-color:var(--green3);color:var(--green)}
+.m-summary{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:8px 10px;margin-bottom:10px}
+.m-row{display:flex;justify-content:space-between;font-size:9px;color:var(--text2);margin-bottom:3px}
+.m-row:last-child{margin-bottom:0;color:var(--text)}
+.m-row span:last-child{font-family:var(--font-hud);color:var(--green)}
+.m-confirm{width:100%;padding:9px;background:var(--green-dim);border:1px solid var(--green3);color:var(--green);font-family:var(--font-hud);font-size:10px;font-weight:700;letter-spacing:2px;border-radius:3px;cursor:pointer;transition:all 0.15s}
+.m-confirm:hover{background:rgba(0,255,136,0.2);box-shadow:0 0 20px rgba(0,255,136,0.2)}
+.m-confirm:disabled{opacity:0.5;cursor:not-allowed}
+.m-error{font-size:9px;color:var(--red);margin-top:6px;font-family:var(--font-hud);display:none}
+
+/* Bottom stats */
+.bstat{font-family:var(--font-hud);font-size:8px;color:var(--text3);display:flex;gap:5px}
+.bstat-val{color:var(--green);font-weight:700}
+.bstat-val.red{color:var(--red)}.bstat-val.amber{color:var(--amber)}
+
+/* Toast */
+.toast{position:fixed;bottom:44px;right:14px;background:var(--bg2);border:1px solid var(--green3);border-radius:3px;padding:7px 12px;font-family:var(--font-hud);font-size:9px;color:var(--green);letter-spacing:1px;box-shadow:0 0 20px rgba(0,255,136,0.15);transform:translateY(8px);opacity:0;transition:all 0.3s;z-index:2000;pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="brand">POLYMARKET</div>
+  <div class="ws-dot" id="wsDot" title="WebSocket connection"></div>
+  <div class="match-centre">
+    <span class="team-name home">Barcelona</span>
+    <div class="score" id="score">0 – 0</div>
+    <span class="team-name away">Real Madrid</span>
+  </div>
+  <div class="live-pill"><div class="live-dot"></div><span id="liveLabel">LIVE</span></div>
+  <div class="clock" id="clock">0'</div>
+  <div class="vol-pill" id="volPill">VOL $0</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- PITCH -->
+  <div class="pitch-zone">
+    <canvas id="pitch"></canvas>
+    <div class="goal-overlay" id="goalOverlay"><div class="goal-text" id="goalText">GOAL!</div></div>
+    <div class="exec-flash" id="execFlash">⚡ ORDER FILLED</div>
+    <div class="suspended-overlay" id="suspOverlay"><div class="suspended-text">MARKETS SUSPENDED</div></div>
+
+    <div class="stat-bars">
+      <div class="stat-bar-row">
+        <span class="sbl">POSSESSION</span>
+        <span class="sbv home" id="possH">50%</span>
+        <div class="sb-track"><div class="sb-home" id="possBarH" style="width:50%"></div><div class="sb-away" id="possBarA" style="width:50%"></div></div>
+        <span class="sbv away" id="possA">50%</span>
+      </div>
+      <div class="stat-bar-row">
+        <span class="sbl">xG</span>
+        <span class="sbv home" id="xgH">0.00</span>
+        <div class="sb-track"><div class="sb-home" id="xgBarH" style="width:50%"></div><div class="sb-away" id="xgBarA" style="width:50%"></div></div>
+        <span class="sbv away" id="xgA">0.00</span>
+      </div>
+    </div>
+
+    <div class="ticker">
+      <div class="ticker-lbl">EVENTS</div>
+      <div class="ticker-scroll"><div class="ticker-inner" id="tickerInner">
+        <span class="ticker-item">Waiting for kick-off...</span>
+        <span class="ticker-item">Waiting for kick-off...</span>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="phdr">ALGO FEED <span id="feedCount">0 signals</span></div>
+    <div class="log-feed" id="logFeed"></div>
+
+    <div class="phdr">LIVE ODDS</div>
+    <div class="odds-grid">
+      <div class="odd-card"><div class="odd-lbl">OVER 2.5</div><div class="odd-val" id="o-over25">—</div></div>
+      <div class="odd-card"><div class="odd-lbl">BTTS</div><div class="odd-val" id="o-btts">—</div></div>
+      <div class="odd-card"><div class="odd-lbl">BCN WIN</div><div class="odd-val blue" id="o-bwin">—</div></div>
+      <div class="odd-card"><div class="odd-lbl">RMA WIN</div><div class="odd-val red" id="o-rwin">—</div></div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-lbl">OVER 2.5 — PROB CURVE <span id="chartCurrent">—</span></div>
+      <div style="position:relative;height:52px"><canvas id="probchart"></canvas></div>
+    </div>
+
+    <div class="phdr">PREDICTION MARKETS <span id="mktCount">loading...</span></div>
+    <div class="mkts" id="mktsWrap"></div>
+
+    <div class="phdr">MY POSITIONS <span id="posCount">0</span></div>
+    <div class="pos-panel" id="posPanel"><div style="padding:6px 8px;font-size:9px;color:var(--text3)">No positions yet</div></div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottombar">
+  <div class="bstat">STATUS <span class="bstat-val amber" id="b-status">CONNECTING</span></div>
+  <div class="bstat">FILLS <span class="bstat-val" id="b-fills">0</span></div>
+  <div class="bstat">POSITIONS <span class="bstat-val" id="b-pos">0</span></div>
+  <div class="bstat">SHOTS <span class="bstat-val" id="b-shots">0/0</span></div>
+  <div class="bstat">CORNERS <span class="bstat-val" id="b-corners">0/0</span></div>
+  <div class="bstat" style="margin-left:auto">PNL <span class="bstat-val red" id="b-pnl">$0.00</span></div>
+</div>
+</div>
+
+<!-- TRADE MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span class="modal-title">PLACE TRADE</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-mkt" id="m-mkt">—</div>
+      <div class="modal-outcome" id="m-outcome">—</div>
+      <div class="m-label">AMOUNT (USD)</div>
+      <input class="m-input" type="number" id="m-amt" value="50" min="1" max="10000" oninput="recalc()"/>
+      <div class="quick-row">
+        <button class="q-btn" onclick="setAmt(10)">$10</button>
+        <button class="q-btn" onclick="setAmt(50)">$50</button>
+        <button class="q-btn" onclick="setAmt(100)">$100</button>
+        <button class="q-btn" onclick="setAmt(500)">$500</button>
+      </div>
+      <div class="m-summary">
+        <div class="m-row"><span>Market price</span><span id="m-price">—</span></div>
+        <div class="m-row"><span>Shares received</span><span id="m-shares">—</span></div>
+        <div class="m-row"><span>Max payout</span><span id="m-payout">—</span></div>
+        <div class="m-row"><span>Potential profit</span><span id="m-profit">—</span></div>
+      </div>
+      <button class="m-confirm" id="m-confirm" onclick="submitTrade()">CONFIRM TRADE</button>
+      <div class="m-error" id="m-error"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════
+   WebSocket connection manager
+═══════════════════════════════════════════════════ */
+let ws = null;
+let wsRetries = 0;
+let userId    = null;
+let myFills   = 0;
+let myPnl     = 0;
+let myPositions = {};
+let pendingTrade = null;
+let marketState  = {};
+let matchState   = {};
+let feedCount    = 0;
+let tickerEvents = [];
+
+// Determine WS URL (works locally and on any deploy)
+const WS_URL = (() => {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}/ws`;
+})();
+
+function connectWS() {
+  setStatus('CONNECTING', 'amber');
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    wsRetries = 0;
+    document.getElementById('wsDot').className = 'ws-dot connected';
+    setStatus('LIVE', 'green');
+    addLog('<span class="ltag">[WS]</span> connected to match server', '');
+  };
+
+  ws.onmessage = (e) => {
+    try { handleMessage(JSON.parse(e.data)); }
+    catch(err) { console.error('WS parse error', err); }
+  };
+
+  ws.onclose = () => {
+    document.getElementById('wsDot').className = 'ws-dot error';
+    setStatus('RECONNECTING', 'red');
+    addLog('<span class="ltag">[WS]</span> connection lost — retrying...', 'wn');
+    wsRetries++;
+    setTimeout(connectWS, Math.min(5000, 1000 * wsRetries));
+  };
+
+  ws.onerror = () => {
+    document.getElementById('wsDot').className = 'ws-dot error';
+  };
+}
+
+function sendWS(type, data) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type, data }));
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   Message handlers
+═══════════════════════════════════════════════════ */
+function handleMessage(msg) {
+  switch(msg.type) {
+
+    case 'init':
+      userId = msg.data.userId;
+      handleStateUpdate(msg.data.matchState, msg.data.markets);
+      updatePositions(msg.data.positions || {});
+      addLog(`<span class="ltag">[SYS]</span> session: ${userId}`, '');
+      break;
+
+    case 'state_update':
+      handleStateUpdate(msg.data.match, msg.data.markets);
+      break;
+
+    case 'match_event':
+      handleMatchEvent(msg.data);
+      break;
+
+    case 'match_start':
+      addLog('[EVENT] === KICK OFF — Barcelona vs Real Madrid', 'ev');
+      break;
+
+    case 'half_time':
+      addLog(`[EVENT] === HALF TIME — ${msg.data.score}`, 'ev');
+      showToast(`⏸ HALF TIME — ${msg.data.score}`);
+      break;
+
+    case 'full_time':
+      addLog(`[EVENT] === FULL TIME — ${msg.data.score}`, 'ev');
+      document.getElementById('liveLabel').textContent = 'FT';
+      showToast(`🏁 FULL TIME — ${msg.data.score}`);
+      handleSettlement(msg.data.settlement);
+      break;
+
+    case 'markets_suspended':
+      document.getElementById('suspOverlay').classList.add('show');
+      addLog(`<span class="ltag">[MKT]</span> SUSPENDED — ${msg.data.reason}`, 'wn');
+      break;
+
+    case 'markets_reopened':
+      document.getElementById('suspOverlay').classList.remove('show');
+      updateAllMarkets(msg.data.markets);
+      addLog('<span class="ltag">[MKT]</span> markets reopened — prices updated', 'ex');
+      break;
+
+    case 'prices_update':
+      if (marketState[msg.data.marketId]) {
+        const oldPrices = marketState[msg.data.marketId].prices || [];
+        marketState[msg.data.marketId].prices = msg.data.prices;
+        updateMarketRow(msg.data.marketId, oldPrices);
+      }
+      break;
+
+    case 'trade_confirmed':
+      myFills++;
+      myPositions = msg.data.positions || {};
+      const t = msg.data.trade;
+      const cost = t.amount;
+      addLog(`<span class="ltag">[EXEC]</span> FILLED ${t.shares.toFixed(1)} shares @ $${t.price} | ${t.marketName} ${t.outcome}`, 'ex');
+      showToast(`✓ ORDER FILLED — ${t.shares.toFixed(1)} shares @ $${t.price}`);
+      // Flash pitch
+      const ef = document.getElementById('execFlash');
+      ef.style.display = 'block';
+      setTimeout(()=>{ ef.style.display='none'; }, 1000);
+      updatePositionsPanel();
+      updateBottomBar();
+      break;
+
+    case 'trade_broadcast':
+      addLog(`<span class="ltag">[TRADE]</span> $${msg.data.amount} → ${msg.data.marketName} / ${msg.data.outcome} @ $${msg.data.price}`, '');
+      break;
+
+    case 'trade_error':
+      showTradeError(msg.data.message);
+      break;
+
+    case 'pong':
+      break;
+  }
+}
+
+function handleStateUpdate(match, markets) {
+  if (!match) return;
+  matchState = match;
+
+  // Score
+  document.getElementById('score').textContent = `${match.scoreHome} – ${match.scoreAway}`;
+  document.getElementById('clock').textContent = match.status === 'ft' ? 'FT' : match.status === 'ht' ? 'HT' : `${match.minute}'`;
+
+  // Possession
+  const ph = Math.round(match.possession?.home || 50);
+  document.getElementById('possH').textContent    = ph+'%';
+  document.getElementById('possA').textContent    = (100-ph)+'%';
+  document.getElementById('possBarH').style.width = ph+'%';
+  document.getElementById('possBarA').style.width = (100-ph)+'%';
+
+  // xG
+  const xgSum = (match.xgHome||0) + (match.xgAway||0) + 0.01;
+  document.getElementById('xgH').textContent     = (match.xgHome||0).toFixed(2);
+  document.getElementById('xgA').textContent     = (match.xgAway||0).toFixed(2);
+  document.getElementById('xgBarH').style.width  = ((match.xgHome||0)/xgSum*100).toFixed(0)+'%';
+  document.getElementById('xgBarA').style.width  = ((match.xgAway||0)/xgSum*100).toFixed(0)+'%';
+
+  // Bottom bar
+  document.getElementById('b-shots').textContent   = `${match.shots?.home||0}/${match.shots?.away||0}`;
+  document.getElementById('b-corners').textContent = `${match.corners?.home||0}/${match.corners?.away||0}`;
+
+  // Update pitch players/ball
+  if (match.players) updatePitchState(match);
+
+  // Markets
+  if (markets) updateAllMarkets(markets);
+}
+
+function handleMatchEvent(event) {
+  addLog(`[EVENT] ${event.message}`, event.type === 'GOAL' ? 'goal' : 'ev');
+  addTickerEvent(event.message, event.type === 'GOAL' ? 'ev' : '');
+
+  if (event.type === 'GOAL') {
+    const overlay = document.getElementById('goalOverlay');
+    const text    = document.getElementById('goalText');
+    const team    = event.team === 'barcelona' ? 'BARCELONA' : 'REAL MADRID';
+    text.textContent = `⚽ GOAL! ${team}`;
+    overlay.classList.add('show');
+    setTimeout(()=>overlay.classList.remove('show'), 2500);
+    showToast(`⚽ GOAL! ${event.player} — ${event.message}`);
+  }
+}
+
+function handleSettlement(settlement) {
+  if (!settlement) return;
+  const payout = settlement.payouts?.[userId] || 0;
+  if (payout > 0) {
+    showToast(`💰 SETTLEMENT — you won $${payout.toFixed(2)}!`);
+    addLog(`<span class="ltag">[SETTLE]</span> payout $${payout.toFixed(2)} — markets settled`, 'ex');
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   Canvas Pitch
+═══════════════════════════════════════════════════ */
+const canvas = document.getElementById('pitch');
+const ctx    = canvas.getContext('2d');
+
+// Local animated state (interpolated from server state)
+let pitchPlayers = {
+  barcelona:  [],
+  realMadrid: []
+};
+let pitchBall = { x: 0.5, y: 0.5, vx: 0, vy: 0 };
+let serverBall = { x: 0.5, y: 0.5 };
+let frameN    = 0;
+
+function updatePitchState(match) {
+  // Update target positions from server
+  match.players.barcelona.forEach(sp => {
+    let lp = pitchPlayers.barcelona.find(p => p.id === sp.id);
+    if (!lp) { lp = { ...sp }; pitchPlayers.barcelona.push(lp); }
+    lp._tx = sp.x; lp._ty = sp.y;
+    lp.name = sp.name; lp.role = sp.role;
+  });
+  match.players.realMadrid.forEach(sp => {
+    let lp = pitchPlayers.realMadrid.find(p => p.id === sp.id);
+    if (!lp) { lp = { ...sp }; pitchPlayers.realMadrid.push(lp); }
+    lp._tx = sp.x; lp._ty = sp.y;
+    lp.name = sp.name; lp.role = sp.role;
+  });
+  serverBall = match.ball;
+}
+
+function resizeCanvas() {
+  const zone = canvas.parentElement;
+  const h    = zone.clientHeight - zone.querySelector('.stat-bars').offsetHeight - 20 - 8;
+  canvas.width  = zone.clientWidth;
+  canvas.height = Math.max(h, 200);
+}
+window.addEventListener('resize', resizeCanvas);
+
+function drawPitch() {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#080f08'; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<8;i++){
+    ctx.fillStyle = i%2===0 ? '#080f08':'#090f09';
+    ctx.fillRect(i*(W/8),0,W/8,H);
+  }
+  ctx.strokeStyle='#1a3a1a'; ctx.lineWidth=1;
+  ctx.strokeRect(W*.02,H*.04,W*.96,H*.92);
+  ctx.beginPath(); ctx.moveTo(W*.5,H*.04); ctx.lineTo(W*.5,H*.96); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W*.5,H*.5,Math.min(W,H)*.13,0,Math.PI*2); ctx.stroke();
+  ctx.strokeRect(W*.02,H*.28,W*.12,H*.44);
+  ctx.strokeRect(W*.86,H*.28,W*.12,H*.44);
+  ctx.strokeRect(W*.02,H*.38,W*.04,H*.24);
+  ctx.strokeRect(W*.94,H*.38,W*.04,H*.24);
+  ctx.beginPath(); ctx.arc(W*.15,H*.5,Math.min(W,H)*.08,-Math.PI/2,Math.PI/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W*.85,H*.5,Math.min(W,H)*.08, Math.PI/2,-Math.PI/2); ctx.stroke();
+  ctx.strokeStyle='#2a5a2a'; ctx.lineWidth=2;
+  ctx.strokeRect(W*.01,H*.40,W*.01,H*.20);
+  ctx.strokeRect(W*.98,H*.40,W*.01,H*.20);
+  ctx.font='8px "Share Tech Mono"'; ctx.fillStyle='#1a4a1a'; ctx.lineWidth=1;
+  ctx.textAlign='left';  ctx.fillText('BARCELONA',  W*.04, H*.025);
+  ctx.textAlign='right'; ctx.fillText('REAL MADRID', W*.96, H*.025);
+  ctx.textAlign='left';
+}
+
+function drawDot(x, y, fill, stroke, r, glow) {
+  const W=canvas.width, H=canvas.height, px=x*W, py=y*H;
+  ctx.beginPath(); ctx.arc(px+1,py+1,r,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,0,0,0.4)'; ctx.fill();
+  if(glow){ ctx.shadowColor=glow; ctx.shadowBlur=10; }
+  ctx.beginPath(); ctx.arc(px,py,r,0,Math.PI*2);
+  ctx.fillStyle=fill; ctx.fill();
+  ctx.strokeStyle=stroke; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
+function drawBallFn(x, y) {
+  const W=canvas.width, H=canvas.height, px=x*W, py=y*H;
+  const vx=pitchBall.vx*W, vy=pitchBall.vy*H;
+  for(let i=1;i<=3;i++){
+    ctx.beginPath(); ctx.arc(px-vx*i*1.5, py-vy*i*1.5, 4-i,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,230,${0.18-i*0.05})`; ctx.fill();
+  }
+  ctx.shadowColor='rgba(255,255,220,0.4)'; ctx.shadowBlur=8;
+  ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2);
+  ctx.fillStyle='#f8f8e0'; ctx.fill();
+  ctx.strokeStyle='#999'; ctx.lineWidth=0.5; ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
+function renderPitch() {
+  frameN++;
+
+  // Interpolate ball toward server position
+  pitchBall.x += (serverBall.x - pitchBall.x) * 0.08;
+  pitchBall.y += (serverBall.y - pitchBall.y) * 0.08;
+  pitchBall.vx = (serverBall.x - pitchBall.x) * 0.04;
+  pitchBall.vy = (serverBall.y - pitchBall.y) * 0.04;
+
+  // Interpolate players
+  [...pitchPlayers.barcelona, ...pitchPlayers.realMadrid].forEach(p => {
+    if(p._tx !== undefined){
+      p.x = (p.x||p._tx) + ((p._tx - (p.x||p._tx)) * 0.12);
+      p.y = (p.y||p._ty) + ((p._ty - (p.y||p._ty)) * 0.12);
+    }
+  });
+
+  if(!canvas.width) resizeCanvas();
+  drawPitch();
+
+  pitchPlayers.barcelona.forEach(p =>
+    drawDot(p.x||0.5, p.y||0.5, '#0d3a7a', '#44aaff', p.role==='GK'?7:5, '#44aaff')
+  );
+  pitchPlayers.realMadrid.forEach(p =>
+    drawDot(p.x||0.5, p.y||0.5, '#5a3030', '#ffccaa', p.role==='GK'?7:5, '#ffccaa')
+  );
+
+  drawBallFn(pitchBall.x, pitchBall.y);
+
+  ctx.font='7px "Share Tech Mono"'; ctx.fillStyle='#1a4a1a';
+  ctx.textAlign='left'; ctx.fillText('● BCN  ● RMA', W*.02||24, (canvas.height||400)-5);
+
+  requestAnimationFrame(renderPitch);
+}
+
+/* ═══════════════════════════════════════════════════
+   Markets UI
+═══════════════════════════════════════════════════ */
+function updateAllMarkets(markets) {
+  const oldState = { ...marketState };
+  marketState = markets;
+
+  // Update quick odds
+  const o25  = markets.over25;
+  const btts = markets.btts;
+  const res  = markets.result;
+
+  if(o25)  document.getElementById('o-over25').textContent = pctStr(o25.prices?.[0]);
+  if(btts) document.getElementById('o-btts').textContent   = pctStr(btts.prices?.[0]);
+  if(res)  {
+    document.getElementById('o-bwin').textContent = pctStr(res.prices?.[0]);
+    document.getElementById('o-rwin').textContent = pctStr(res.prices?.[2]);
+  }
+
+  // Update probability chart
+  if(o25?.prices?.[0]) pushChart(o25.prices[0]);
+
+  // Render market rows
+  renderMarketRows(markets, oldState);
+
+  // Volume
+  const totalVol = Object.values(markets).reduce((s,m)=>s+(m.totalVolume||0),0);
+  document.getElementById('volPill').textContent = 'VOL $'+Math.round(totalVol);
+  document.getElementById('mktCount').textContent = Object.keys(markets).length+' open';
+}
+
+function pctStr(p) {
+  if(p === undefined || p === null) return '—';
+  return Math.round(p*100)+'%';
+}
+
+function renderMarketRows(markets, oldMarkets) {
+  const wrap = document.getElementById('mktsWrap');
+  const groups = { goals: [], result: [] };
+  Object.values(markets).forEach(m => {
+    if(groups[m.category]) groups[m.category].push(m);
+  });
+
+  let html = '';
+  Object.entries(groups).forEach(([grp, mktList]) => {
+    html += `<div class="mkt-grp">${grp.toUpperCase()} MARKETS</div>`;
+    mktList.forEach(m => {
+      html += `<div class="mkt-row" id="mrow-${m.id}">
+        <div class="mkt-top">
+          <span class="mkt-name">${m.name}</span>
+          <span class="mkt-vol">Vol $${Math.round(m.totalVolume||0)}</span>
+        </div>
+        <div class="outcome-btns">
+          ${m.outcomes.map((o, i) => `
+            <div class="out-btn${m.status!=='open'?' suspended':''}" onclick="openModal('${m.id}','${m.name}','${o}',${i},${(m.prices||[])[i]||0})">
+              <span class="out-name">${o}</span>
+              <span class="out-price" id="op-${m.id}-${i}">${pctStr((m.prices||[])[i])}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    });
+  });
+  wrap.innerHTML = html;
+}
+
+function updateMarketRow(marketId, oldPrices) {
+  const m = marketState[marketId];
+  if(!m) return;
+  m.outcomes.forEach((o, i) => {
+    const el = document.getElementById(`op-${marketId}-${i}`);
+    if(!el) return;
+    const newP = (m.prices||[])[i] || 0;
+    const oldP = (oldPrices||[])[i] || 0;
+    el.textContent = pctStr(newP);
+    if(newP > oldP + 0.005) { el.className = 'out-price moved-up'; setTimeout(()=>el.className='out-price',500); }
+    else if(newP < oldP - 0.005) { el.className = 'out-price moved-down'; setTimeout(()=>el.className='out-price',500); }
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   Probability Chart
+═══════════════════════════════════════════════════ */
+const probHistory = new Array(60).fill(0.5);
+let pChart;
+function initChart() {
+  const cc = document.getElementById('probchart');
+  pChart = new Chart(cc, {
+    type: 'line',
+    data: {
+      labels: probHistory.map((_,i)=>i),
+      datasets: [
+        { data:[...probHistory], borderColor:'#00ff88', borderWidth:1.5, pointRadius:0, fill:{target:'origin',above:'rgba(0,255,136,0.04)'}, tension:0.4 },
+        { data:probHistory.map(()=>0.5), borderColor:'#1a3a1a', borderWidth:1, borderDash:[4,4], pointRadius:0, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:0},
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{display:false},
+        y:{min:0.05,max:0.97,ticks:{color:'#2a4a2a',font:{size:6},callback:v=>Math.round(v*100)+'%',maxTicksLimit:4},grid:{color:'#0e180e'}}
+      }
+    }
+  });
+}
+
+function pushChart(p) {
+  probHistory.push(p); probHistory.shift();
+  if(pChart){ pChart.data.datasets[0].data=[...probHistory]; pChart.update('none'); }
+  document.getElementById('chartCurrent').textContent = Math.round(p*100)+'%';
+}
+
+/* ═══════════════════════════════════════════════════
+   Trade Modal
+═══════════════════════════════════════════════════ */
+function openModal(marketId, marketName, outcome, outcomeIndex, price) {
+  pendingTrade = { marketId, marketName, outcome, outcomeIndex, price };
+  document.getElementById('m-mkt').textContent     = marketName;
+  document.getElementById('m-outcome').textContent = `Buying: ${outcome} @ ${pctStr(price)}`;
+  document.getElementById('m-error').style.display = 'none';
+  document.getElementById('modalBg').classList.add('open');
+  document.getElementById('m-amt').value = 50;
+  recalc();
+}
+
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('open');
+  pendingTrade = null;
+}
+
+function setAmt(v){ document.getElementById('m-amt').value=v; recalc(); }
+
+function recalc() {
+  if(!pendingTrade) return;
+  const price  = pendingTrade.price || 0.5;
+  const amt    = parseFloat(document.getElementById('m-amt').value) || 0;
+  const shares = amt / price;
+  const profit = shares - amt;
+  document.getElementById('m-price').textContent  = '$'+price.toFixed(4);
+  document.getElementById('m-shares').textContent = shares.toFixed(2);
+  document.getElementById('m-payout').textContent = '$'+shares.toFixed(2);
+  document.getElementById('m-profit').textContent = (profit>=0?'+':'')+'$'+profit.toFixed(2);
+}
+
+function submitTrade() {
+  if(!pendingTrade) return;
+  const amt = parseFloat(document.getElementById('m-amt').value);
+  if(!amt || amt < 1) { showTradeError('Minimum trade is $1'); return; }
+  document.getElementById('m-confirm').disabled = true;
+  sendWS('place_trade', {
+    marketId:     pendingTrade.marketId,
+    outcomeIndex: pendingTrade.outcomeIndex,
+    amount:       amt
+  });
+  setTimeout(() => {
+    document.getElementById('m-confirm').disabled = false;
+    closeModal();
+  }, 800);
+}
+
+function showTradeError(msg) {
+  const el = document.getElementById('m-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+  document.getElementById('m-confirm').disabled = false;
+}
+
+/* ═══════════════════════════════════════════════════
+   Positions
+═══════════════════════════════════════════════════ */
+function updatePositions(positions) {
+  myPositions = positions;
+  updatePositionsPanel();
+}
+
+function updatePositionsPanel() {
+  const panel = document.getElementById('posPanel');
+  const keys  = Object.keys(myPositions);
+  document.getElementById('posCount').textContent = keys.length;
+  document.getElementById('b-pos').textContent    = keys.length;
+
+  if(!keys.length) {
+    panel.innerHTML = '<div style="padding:6px 8px;font-size:9px;color:var(--text3)">No positions yet</div>';
+    return;
+  }
+  panel.innerHTML = keys.map(mid => {
+    const pos = myPositions[mid];
+    return `<div class="pos-row">
+      <span class="pos-name">${pos.marketName}</span>
+      <span class="pos-val">$${pos.currentValue.toFixed(2)}</span>
+    </div>`;
+  }).join('');
+
+  // Update PnL estimate
+  const totalVal = keys.reduce((s,k) => s + (myPositions[k].currentValue||0), 0);
+  myPnl = totalVal;
+  updateBottomBar();
+}
+
+function updateBottomBar() {
+  document.getElementById('b-fills').textContent = myFills;
+  const pnlEl = document.getElementById('b-pnl');
+  pnlEl.textContent = (myPnl>=0?'+':'')+'$'+myPnl.toFixed(2);
+  pnlEl.className   = 'bstat-val'+(myPnl>=0?' ':' red');
+}
+
+/* ═══════════════════════════════════════════════════
+   Log + Ticker
+═══════════════════════════════════════════════════ */
+function addLog(text, cls) {
+  const feed = document.getElementById('logFeed');
+  const d    = document.createElement('div');
+  d.className = 'log-line '+(cls||'');
+  d.innerHTML = text;
+  feed.insertBefore(d, feed.firstChild);
+  while(feed.children.length > 40) feed.removeChild(feed.lastChild);
+  feedCount++;
+  document.getElementById('feedCount').textContent = feedCount+' signals';
+}
+
+function addTickerEvent(text, cls) {
+  tickerEvents.unshift({ text, cls });
+  if(tickerEvents.length > 12) tickerEvents.pop();
+  rebuildTicker();
+}
+
+function rebuildTicker() {
+  const inner = document.getElementById('tickerInner');
+  const doubled = [...tickerEvents, ...tickerEvents]; // loop effect
+  inner.innerHTML = doubled.map(e =>
+    `<span class="ticker-item ${e.cls||''}">${e.text}</span>`
+  ).join('');
+}
+
+/* ═══════════════════════════════════════════════════
+   Helpers
+═══════════════════════════════════════════════════ */
+function setStatus(text, color) {
+  const el = document.getElementById('b-status');
+  el.textContent = text;
+  el.className = 'bstat-val '+(color==='green'?'':color==='red'?'red':'amber');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+document.getElementById('modalBg').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+
+/* ═══════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════ */
+window.addEventListener('load', () => {
+  resizeCanvas();
+  initChart();
+  renderPitch();
+  connectWS();
+  // Keepalive ping
+  setInterval(() => sendWS('ping', {}), 30000);
+});
+</script>
+</body>
+</html>
